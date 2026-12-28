@@ -1,0 +1,111 @@
+{
+  "source": "assets/docs/高速接口布局指南.pdf",
+  "revision": "ZHCA059J",
+  "note": "仅适用表列器件。阻抗按最小、典型、最大排序。长度均为总长上限。",
+  "platforms": [
+    {
+      "platform": "AM57xx/DRA7xx",
+      "table": "A-2",
+      "page": 16,
+      "usb": {
+        "interface": "USB3.0 SS",
+        "max_mil": 3500,
+        "diff_ohm": [
+          83.7,
+          90,
+          96.3
+        ],
+        "intra_max_mil": 5
+      },
+      "pcie": {
+        "max_mil": 4700,
+        "diff_ohm": [
+          90,
+          100,
+          110
+        ],
+        "intra_max_mil": 5,
+        "rx_inter_max_mil": 550,
+        "tx_inter_max_mil": 550
+      }
+    },
+    {
+      "platform": "KeyStone II K2K/K2H/K2L/K2E",
+      "table": "A-3",
+      "page": 17,
+      "usb": {
+        "interface": "USB3.0 SS",
+        "max_mil": 5500,
+        "diff_ohm": [
+          83.7,
+          90,
+          96.3
+        ],
+        "intra_max_mil": 5
+      },
+      "pcie": {
+        "max_mil": 5500,
+        "diff_ohm": [
+          90,
+          100,
+          110
+        ],
+        "intra_max_mil": 5,
+        "rx_inter_max_mil": 550,
+        "tx_inter_max_mil": 550
+      }
+    },
+    {
+      "platform": "AM65xx/DRA80xM",
+      "table": "A-5",
+      "page": 18,
+      "usb": {
+        "interface": "USB3.1 Gen1",
+        "max_mil": 4000,
+        "diff_ohm": [
+          90.25,
+          95,
+          99.75
+        ],
+        "intra_max_mil": 5
+      },
+      "pcie": {
+        "max_mil": 4000,
+        "diff_ohm": [
+          90.25,
+          95,
+          99.75
+        ],
+        "intra_max_mil": 5,
+        "rx_inter_max_ns": 6,
+        "tx_inter_max_ns": 1.5
+      }
+    },
+    {
+      "platform": "AM64x",
+      "table": "A-6",
+      "page": 18,
+      "usb": {
+        "interface": "USB3.1 Gen1",
+        "max_mil": 5500,
+        "diff_ohm": [
+          90.25,
+          95,
+          99.75
+        ],
+        "intra_max_mil": 5
+      },
+      "pcie": {
+        "max_mil": 5500,
+        "diff_ohm": [
+          90.25,
+          95,
+          99.75
+        ],
+        "intra_max_mil": 5,
+        "rx_inter_max_ns": 6,
+        "tx_inter_max_ns": 1.5
+      }
+    }
+  ]
+}

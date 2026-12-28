@@ -1,0 +1,109 @@
+{
+  "board": "DEMO-OFFLINE",
+  "revision": "A",
+  "geometryVerified": true,
+  "boundary": [
+    0,
+    0,
+    22,
+    12
+  ],
+  "blocked": [
+    [
+      8,
+      3,
+      10,
+      7
+    ]
+  ],
+  "existingNets": [],
+  "grid": 0.1,
+  "gap": 0.3,
+  "envelopes": {
+    "U1": [
+      -1.5,
+      -1,
+      1.5,
+      2.3
+    ],
+    "R1": [
+      -1.5,
+      -0.7,
+      1.5,
+      0.7
+    ],
+    "R2": [
+      -1.5,
+      -0.7,
+      1.5,
+      0.7
+    ]
+  },
+  "padBoxes": {
+    "R1.2": [
+      -0.3,
+      -0.3,
+      0.3,
+      0.3
+    ],
+    "U1.2": [
+      -0.25,
+      -0.25,
+      0.25,
+      0.25
+    ]
+  },
+  "route": [],
+  "stage": "placement",
+  "modules": [
+    {
+      "core": "U1",
+      "kind": "logic",
+      "area": [
+        0,
+        0,
+        7,
+        10
+      ],
+      "members": [
+        "U1",
+        "R1",
+        "R2"
+      ],
+      "rows": [
+        {
+          "axis": "y",
+          "align": "center",
+          "region": [
+            4,
+            3,
+            6,
+            8
+          ],
+          "items": [
+            {
+              "ref": "R1",
+              "pin": "1",
+              "anchor": "U1.1",
+              "maxMm": 1.5,
+              "nonPolar": true
+            },
+            {
+              "ref": "R2",
+              "pin": "1",
+              "anchor": "U1.2",
+              "maxMm": 1.5,
+              "nonPolar": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "power": {
+    "paths": [],
+    "notApplicable": true,
+    "reason": "离线演示仅涉及两个低速信号电阻"
+  },
+  "rotationSign": 1
+}

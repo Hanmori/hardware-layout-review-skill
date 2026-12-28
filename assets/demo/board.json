@@ -1,0 +1,92 @@
+{
+  "unit": "mm",
+  "board": "DEMO-OFFLINE",
+  "revision": "A",
+  "parts": [
+    {
+      "ref": "U1",
+      "locked": true,
+      "side": "TOP",
+      "xy": [
+        2,
+        5
+      ],
+      "pads": [
+        {
+          "pin": "1",
+          "net": "LED",
+          "xy": [
+            3,
+            5
+          ]
+        },
+        {
+          "pin": "2",
+          "net": "ENABLE",
+          "xy": [
+            3,
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "ref": "R1",
+      "locked": false,
+      "side": "TOP",
+      "xy": [
+        18,
+        8
+      ],
+      "pads": [
+        {
+          "pin": "1",
+          "net": "LED",
+          "xy": [
+            17,
+            8
+          ]
+        },
+        {
+          "pin": "2",
+          "net": "OUT",
+          "xy": [
+            19,
+            8
+          ]
+        }
+      ],
+      "rotation": 0
+    },
+    {
+      "ref": "R2",
+      "locked": false,
+      "side": "TOP",
+      "rotation": 0,
+      "xy": [
+        16,
+        3
+      ],
+      "pads": [
+        {
+          "pin": "1",
+          "net": "ENABLE",
+          "xy": [
+            15,
+            3
+          ]
+        },
+        {
+          "pin": "2",
+          "net": "CTRL",
+          "xy": [
+            17,
+            3
+          ]
+        }
+      ]
+    }
+  ],
+  "lines": [],
+  "vias": []
+}

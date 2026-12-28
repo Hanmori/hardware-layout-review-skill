@@ -1,0 +1,42 @@
+{
+  "scope": "文件索引，截图不证明网络、比例、跨层连通或器件拓扑。使用前核实来源与版本。",
+  "notes": {
+    "TPS56220x": "图注区分 SW 与 GND 过孔",
+    "ETA1188": "拓扑待核，蓝色顶层、红色底层、绿色过孔",
+    "ZHCA059J": "附录 A 按型号分别查表"
+  },
+  "files": [
+    "assets/docs/高速接口布局指南.pdf",
+    "assets/examples/DDR/DDR-PCB参考1.png",
+    "assets/examples/DDR/DDR-PCB参考2.png",
+    "assets/examples/DDR/DDR-PCB参考3.png",
+    "assets/examples/DDR/DDR-PCB参考一.png",
+    "assets/examples/DDR/DDR-PCB参考三.png",
+    "assets/examples/DDR/DDR-PCB参考二.png",
+    "assets/examples/Power/ETA1188-PCB-recommendation.png",
+    "assets/examples/Power/LGS5148-PCB参考.png",
+    "assets/examples/Power/SCT2361-PCB参考.png",
+    "assets/examples/Power/tps54331-PCB参考.png",
+    "assets/examples/Power/tps56220x-PCB参考.png",
+    "assets/examples/晶振/晶振.png",
+    "assets/examples/晶振/晶振OSC32.jpg",
+    "assets/examples/网口/1000M-PCB参考图.png",
+    "assets/examples/网口/2.5G-PCB参考.png",
+    "assets/templates/1.PCB/L1-TOP.png",
+    "assets/templates/1.PCB/L2-GND.png",
+    "assets/templates/1.PCB/L3-POWER.png",
+    "assets/templates/1.PCB/L4-SI.png",
+    "assets/templates/1.PCB/L5-GND.png",
+    "assets/templates/1.PCB/L6-BOTTOM.png",
+    "assets/templates/2.PCB/L1-top.png",
+    "assets/templates/2.PCB/L10-BOTTOM.png",
+    "assets/templates/2.PCB/L2-GND.png",
+    "assets/templates/2.PCB/L3-si.png",
+    "assets/templates/2.PCB/L4-gnd.png",
+    "assets/templates/2.PCB/L5-POWER.png",
+    "assets/templates/2.PCB/L6-power.png",
+    "assets/templates/2.PCB/L7-gnd.png",
+    "assets/templates/2.PCB/L8-si.png",
+    "assets/templates/2.PCB/L9-gnd.png"
+  ]
+}
