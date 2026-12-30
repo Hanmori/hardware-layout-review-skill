@@ -75,18 +75,22 @@ def pathfind(start, goal, grid, margin, boundary, obstacles):
 
     if math.dist(location(end), goal) > 1e-7 or end == (0, 0):
         return None
-    queue = [(0, 0, (0, 0))]
-    cost = {(0, 0): 0}
-    previous = {(0, 0): None}
+    straight = 10**9
+    diagonal = round(math.sqrt(2) * straight)
+    initial = ((0, 0), (0, 0))
+    queue = [(0, 0, 0, initial)]
+    cost = {initial: (0, 0)}
+    previous = {initial: None}
     while queue and len(previous) <= 100000:
-        _, distance, cell = heapq.heappop(queue)
-        if distance > cost[cell]:
+        _, bends, distance, state = heapq.heappop(queue)
+        cell, incoming = state
+        if (distance, bends) > cost[state]:
             continue
         if cell == end:
             chain = []
-            while cell is not None:
-                chain.append(cell)
-                cell = previous[cell]
+            while state is not None:
+                chain.append(state[0])
+                state = previous[state]
             chain.reverse()
             corners = [start]
             for index in range(1, len(chain) - 1):
@@ -96,15 +100,19 @@ def pathfind(start, goal, grid, margin, boundary, obstacles):
             return corners + [goal]
         for delta in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)):
             neighbor = cell[0] + delta[0], cell[1] + delta[1]
-            length = distance + math.hypot(*delta)
-            if length >= cost.get(neighbor, math.inf):
+            next_state = neighbor, delta
+            length = distance + (diagonal if all(delta) else straight)
+            turns = bends + int(state != initial and incoming != delta)
+            if (length, turns) >= cost.get(next_state, (math.inf, math.inf)):
                 continue
             box = segment(location(cell), location(neighbor), 0)
             if not inside(box, limit) or any(overlaps(box, item) for item in obstacles):
                 continue
-            cost[neighbor] = length
-            previous[neighbor] = cell
-            heapq.heappush(queue, (length + math.dist(neighbor, end), length, neighbor))
+            cost[next_state] = length, turns
+            previous[next_state] = state
+            major, minor = sorted((abs(neighbor[axis] - end[axis]) for axis in (0, 1)), reverse=True)
+            remaining = (major - minor) * straight + minor * diagonal
+            heapq.heappush(queue, (length + remaining, turns, length, next_state))
     return None
 
 
@@ -145,6 +153,13 @@ def check_rows(rows, parts, pins):
             distance = math.dist(pins[source][2], pins[anchor][2])
             if distance > item["maxMm"] + 1e-7:
                 problems.append((name, f"距 {anchor} {distance:.4f} mm，超过 {item['maxMm']} mm"))
+            if "returnPair" in item:
+                start, end, limit = item["returnPair"]
+                if (start not in pins or end not in pins or pins[start][1] != item["returnNet"]
+                        or pins[end][1] != item["returnNet"]):
+                    problems.append((name, "回流焊盘缺失或地网变化"))
+                elif math.dist(pins[start][2], pins[end][2]) > limit + 1e-7:
+                    problems.append((name, f"回流焊盘距 {end} 超过 {limit} mm"))
             xy = vector(part["xy"], 2)
             if first is None:
                 first = xy
@@ -429,6 +444,18 @@ def plan(snapshot, config, approval=None):
         coverage["scoredNets"].pop(net)
     coverage["scoredPads"] = sum(map(len, nets.values()))
     rules = []
+    returns = {}
+    opposite_pairs = set()
+
+    def shared_space(first, second):
+        return (first, second) in opposite_pairs or (second, first) in opposite_pairs
+
+    def return_ok(lookup, pairs):
+        return all(math.dist(lookup(start), lookup(end)) <= limit + 1e-7 for start, end, limit in pairs)
+
+    def return_sum(lookup, pairs):
+        return round(sum(math.dist(lookup(start), lookup(end)) for start, end, _ in pairs), 8)
+
     assigned = set()
     prepared = []
     metrics = []
@@ -494,6 +521,24 @@ def plan(snapshot, config, approval=None):
                 limit = vector([item["maxMm"]], 1)[0]
                 require(limit > 0, "需给出经确认的距离上限")
                 anchors.append((source, anchor, limit))
+                if "returnPath" in item:
+                    path = item["returnPath"]
+                    require(isinstance(path, dict), "需明确局部回流焊盘 " + name)
+                    start, end = name + "." + path["pin"], path["anchor"]
+                    maximum = vector([path["maxMm"]], 1)[0]
+                    require(maximum > 0 and pins[end][0] == pins[anchor][0]
+                            and pins[start][1] in ground and pins[start][1] == pins[end][1],
+                            "局部回流必须指向目标器件的同域地脚 " + name)
+                    returns[name] = (start, end, maximum)
+                if "backsideEvidence" in item:
+                    require(part["side"] != parts[core]["side"] and parts[core]["side"] in ("TOP", "BOTTOM")
+                            and pins[anchor][0] == core and row.get("hardRegion") is True
+                            and devices.get(name, {}).get("region") is not None
+                            and isinstance(item["backsideEvidence"], str) and item["backsideEvidence"].strip()
+                            and devices.get(core, {}).get("fixed") is True,
+                            "异面投影需固定核心、硬区域、逐件安全范围和装配依据 " + name)
+                    rect(devices[name]["region"])
+                    opposite_pairs.add((name, core))
             rules.extend(anchors)
             arranged.update(names)
             region = rect(row["region"]) if not routing else None
@@ -519,20 +564,21 @@ def plan(snapshot, config, approval=None):
             ((bottom_sign if parts[name]["side"] == "BOTTOM" else sign) or 1)
             * (angle - parts[name]["rotation"])) % 360
 
-    def score_for(lookup, affected, impacted, misaligned, changed, turns, travel):
+    def score_for(lookup, affected, impacted, misaligned, changed, turns, travel, pairs):
         distances = [math.dist(lookup(source), lookup(anchor))
                      for source, anchor, _ in impacted]
         length = sum(net_length(nets[net], lookup) for net in affected)
         conflicts = flow_metrics(flows, lookup)[:2] if flows else ()
         return (round(max(distances, default=0), 8), round(sum(distances), 8),
-                misaligned, round(length, 8), conflicts, changed, turns, travel)
+                return_sum(lookup, pairs), misaligned, round(length, 8), conflicts, changed, turns, travel)
 
     def optimize_center(name, area):
         if len(rotations[name]) < 2:
             return False
         affected = sorted({pad["net"] for pad in parts[name]["pads"] if pad["net"] in nets})
         impacted = [rule for rule in rules if pins[rule[1]][0] == name]
-        others = obstacles + [body(ref) for ref in parts if ref != name]
+        pairs = [pair for pair in returns.values() if pins[pair[1]][0] == name]
+        others = obstacles + [body(ref) for ref in parts if ref != name and not shared_space(name, ref)]
         best = None
         for trial in rotations[name]:
             degrees = delta(name, trial)
@@ -556,7 +602,9 @@ def plan(snapshot, config, approval=None):
                    and math.dist(points[source], points[anchor]) <= limit + 1e-7
                    for source, anchor, limit in impacted):
                 continue
-            score = score_for(lookup, affected, impacted, 0, trial != angles[name], 0, 0)
+            if not return_ok(lookup, pairs):
+                continue
+            score = score_for(lookup, affected, impacted, 0, trial != angles[name], 0, 0, pairs)
             if best is None or score < best[0]:
                 best = score, trial, box, transformed
         if best and best[1] != angles[name]:
@@ -567,7 +615,10 @@ def plan(snapshot, config, approval=None):
 
     def optimize_row(entry, lifted=()):
         core, names, area, axis, spacing, alignment, anchors, region = entry
-        other = obstacles + [body(ref) for ref in parts if ref not in names and ref not in lifted]
+        other = {ref: body(ref) for ref in parts if ref not in names and ref not in lifted}
+        pairs = [pair for ref, pair in returns.items()
+                 if ref in names or (pins[pair[1]][0] in names and ref not in lifted
+                                     and return_ok(points.__getitem__, [pair]))]
         affected = sorted({pad["net"] for name in names for pad in parts[name]["pads"]
                            if pad["net"] in nets})
         related = [rule for rule in rules if pins[rule[1]][0] in names and pins[rule[0]][0] not in lifted and
@@ -621,6 +672,8 @@ def plan(snapshot, config, approval=None):
                                  for source, anchor, _ in anchors]
                     if any(distance > rule[2] + 1e-7 for distance, rule in zip(distances, anchors)):
                         continue
+                    if not return_ok(lookup, pairs):
+                        continue
                     if any(math.dist(lookup(source), lookup(anchor)) > limit + 1e-7
                            for source, anchor, limit in related):
                         continue
@@ -635,7 +688,9 @@ def plan(snapshot, config, approval=None):
                         box = translate(rotated[name], point)
                         envelope = expand(box, gap)
                         if (not inside(box, area) or not inside(envelope, boundary) or
-                                any(overlaps(envelope, block) for block in other)):
+                                any(overlaps(envelope, block) for block in obstacles) or
+                                any(overlaps(envelope, block) and not shared_space(name, ref)
+                                    for ref, block in other.items())):
                             break
                         locations[name] = point
                     if len(locations) != len(names):
@@ -645,7 +700,7 @@ def plan(snapshot, config, approval=None):
                     axes = {value % 180 for value in trial if value is not None}
                     score = score_for(lookup, affected, anchors + related, (len(axes), int(any(shifts))), changed,
                                       sum(old != new for old, new in zip(current, trial)),
-                                      sum(math.dist(locations[name], positions[name]) for name in names))
+                                      sum(math.dist(locations[name], positions[name]) for name in names), pairs)
                     if best is None or score < best[0]:
                         best = score, locations, trial, rotated, candidate, changed, shifts
         if best is None:
@@ -675,7 +730,7 @@ def plan(snapshot, config, approval=None):
         return (not inside(envelope, boundary)
                 or any(overlaps(envelope, item) for item in obstacles)
                 or any(overlaps(envelope, body(ref)) for ref in parts
-                       if ref != name and ref not in lifted))
+                       if ref != name and ref not in lifted and not shared_space(name, ref)))
 
     def relocate(name, area, lifted, vacancies):
         if not conflicts_with(name, lifted):
@@ -792,6 +847,8 @@ def plan(snapshot, config, approval=None):
                 failed = [name for name in sorted(available.union(displaced)) if conflicts_with(name, ())]
             distances = [math.dist(points[source], points[anchor]) for source, anchor, _ in rules]
             if not failed:
+                failed = [name for name, pair in returns.items() if not return_ok(points.__getitem__, [pair])]
+            if not failed:
                 failed = [source for distance, (source, _, limit) in zip(distances, rules)
                           if distance > limit + 1e-7]
             attempt = {"order": label, "blocked": failed}
@@ -803,7 +860,8 @@ def plan(snapshot, config, approval=None):
             attempt.update(worstPinMm=max(distances, default=0), totalPinMm=sum(distances),
                            estimatedMm=length, routeCost=route_cost, displaced=displaced)
             score = (round(attempt["worstPinMm"], 8), round(sum(distances), 8),
-                     alignment(), round(route_cost, 8), flow_metrics(flows, points.__getitem__)[:2],
+                     return_sum(points.__getitem__, returns.values()), alignment(), round(route_cost, 8),
+                     flow_metrics(flows, points.__getitem__)[:2],
                      round(length, 8),
                      sum(math.dist(positions[name], initial[0][name]) for name in sorted(available.union(displaced))))
             if winner is None or score < winner_score:
@@ -834,6 +892,7 @@ def plan(snapshot, config, approval=None):
                        obstacles=obstacles, boundary=boundary, nets=nets, rules=rules, pins=pins,
                        areas=areas, gap=gap, grid=grid, movable=movable, groups=groups,
                        origin_limits=origin_limits, max_passes=max_passes,
+                       returns=list(returns.values()), opposite_pairs=opposite_pairs,
                        rotations=rotations, sources=source_keys, length=total_length, body=body,
                        crossings=lambda: flow_metrics(flows, points.__getitem__)[:2])
         targets, analytical_stats = placement_search.global_targets(context, search_options)
@@ -890,10 +949,11 @@ def plan(snapshot, config, approval=None):
                 placed = expand(body(name), gap - 1e-8)
                 if not inside(placed, boundary) or any(overlaps(placed, item) for item in obstacles):
                     return False
-                if any(overlaps(placed, body(other)) for other in parts if other != name):
+                if any(overlaps(placed, body(other)) for other in parts
+                       if other != name and not shared_space(name, other)):
                     return False
-            return all(math.dist(points[first], points[second]) <= limit + 1e-7
-                       for first, second, limit in rules)
+            return return_ok(points.__getitem__, returns.values()) and all(
+                math.dist(points[first], points[second]) <= limit + 1e-7 for first, second, limit in rules)
 
         def aligned_baseline():
             if not legal_trial(movable):
@@ -951,7 +1011,7 @@ def plan(snapshot, config, approval=None):
                                           source=source, anchor=anchor, maxMm=limit, rotation=angles[name])
                                      for name, offset, (source, anchor, limit)
                                      in zip(names, offsets, anchors)]})
-        for name, (source, anchor, limit) in zip(names, anchors):
+        for check, name, (source, anchor, limit) in zip(row_checks[-1]["items"], names, anchors):
             part = parts[name]
             angle = angles[name]
             distance = math.dist(points[source], points[anchor])
@@ -960,6 +1020,13 @@ def plan(snapshot, config, approval=None):
                             "beforeMm": math.dist(pins[source][2], pins[anchor][2]),
                             "pinAlignmentShiftMm": extra_spacing.get(name, 0),
                             "rotation": angle, "distanceMm": distance})
+            if name in returns:
+                start, end, maximum = returns[name]
+                check.update(returnPair=list(returns[name]), returnNet=pins[start][1])
+                metrics[-1].update(returnPin=start, returnAnchor=end, returnLimitMm=maximum,
+                                   returnDistanceMm=math.dist(points[start], points[end]))
+                if not unresolved:
+                    require(return_ok(points.__getitem__, [returns[name]]), "局部回流距离异常 " + name)
             if not unresolved:
                 require(inside(body(name), area) and distance <= limit + 1e-7, "模块或锚点异常 " + name)
     for name, part in parts.items():
@@ -1009,7 +1076,10 @@ def plan(snapshot, config, approval=None):
         if not route_points:
             unresolved.append({"net": net, "reason": "端点不共栅格、无路径或超出搜索预算"})
             continue
+        length = sum(math.dist(left, right) for left, right in zip(route_points, route_points[1:]))
         routes.append({"net": net, "from": first, "to": second, "width": width,
+                       "lengthMm": length, "bends": len(route_points) - 2,
+                       "detourRatio": length / math.dist(route_points[0], route_points[-1]),
                        "layer": "TOP", "points": route_points})
         obstacles.extend(segment(left, right, width/2) for left, right in zip(route_points, route_points[1:]))
     return {"baseline": snapshot, "moves": moves, "routes": routes, "unresolved": unresolved,

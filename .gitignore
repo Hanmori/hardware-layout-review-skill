@@ -6,3 +6,9 @@ __pycache__/
 /approval.json
 /findings.csv
 /review.md
+*.[bB][rR][dD]*
+/assets/templates/*
+!/assets/templates/1.PCB/
+!/assets/templates/2.PCB/
+/assets/templates/*/*
+!/assets/templates/*/*.png

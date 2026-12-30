@@ -47,9 +47,9 @@ def settings(config):
 
 def global_targets(context, settings):
     return solve(context["positions"], context["boxes"], context["pins"],
-                 context["nets"], context["rules"], context["movable"],
+                 context["nets"], context["rules"] + context["returns"], context["movable"],
                  context["areas"], context["obstacles"], context["gap"], settings["iterations"],
-                 context["origin_limits"])
+                 context["origin_limits"], context["opposite_pairs"])
 
 
 def routing_cost(context, settings, length):
@@ -83,7 +83,8 @@ def optimize(context, settings, targets, stats, baseline):
         distances = [math.dist(points[first], points[second]) for first, second, _ in context["rules"]]
         worst, total = max(distances, default=0), sum(distances)
         alignment = context["alignment"]()
-        priority = (round(worst, 7), round(total, 7), alignment)
+        local_return = sum(math.dist(points[start], points[end]) for start, end, _ in context["returns"])
+        priority = (round(worst, 7), round(total, 7), (round(local_return, 7), alignment))
         if ceiling is not None and priority > ceiling[:3]:
             return None
         length = context["length"]()
@@ -92,9 +93,9 @@ def optimize(context, settings, targets, stats, baseline):
         if not all(math.isfinite(item) for item in (route_cost, worst, total)):
             raise ValueError("布局代价非有限值")
         key = (*priority, round(route_cost, 7), crossings, round(length, 7))
-        energy = route_cost + 8 * worst + 4 * total + grid * sum(crossings)
+        energy = route_cost + 8 * worst + 4 * total + 2 * local_return + grid * sum(crossings)
         return key, energy, {"worstPinMm": worst, "sumPinMm": total, "lengthMm": length,
-                             "alignment": list(alignment), "crossings": list(crossings),
+                             "sumReturnMm": local_return, "alignment": list(alignment), "crossings": list(crossings),
                              "congestionPenalty": heat["costMm"], "routeCost": route_cost, "congestion": heat}
 
     def translate_group(group, shift):

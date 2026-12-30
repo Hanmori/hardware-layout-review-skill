@@ -19,6 +19,21 @@
 - 收到用户针对该版明确认可后，才记录单独的 approval.json，字段为 approved 布尔值、layoutId、userReply（逐字记录实际答复）。脚本只校验记录与标识，不能验证说话人或理解否定，Codex 必须核实实际上下文，禁止自行补写。新任务重新读取工程，将 stage 改成 routing，保留相同模块与电源数据，route 每项用 class 为 low_speed、net、from、to、width，仅限未布顶层低速双端网。调用 layout.py 与 emit_batch.py 时都要加 --approval approval.json。审批和 --apply 是两回事。变更模块、网表、位置、角度、板版本或供电方案后重新展示并确认。原生路由同样受限。
 - 差分、DDR、电源、安规、射频、多点网、推挤、跨层、铺铜及调长不能送入该简化路由器。交由具备适用约束的原生操作完成或列为未完成项。无法证明模型完整时仅提供方案，不能伪造核实标志。
 
+## 局部回流与背面投影
+
+对已确认去耦回路，在 `modules[].rows[].items[]` 内可指定下列字段。示例仅演示格式，数值须由当前工程确认。
+
+```json
+{
+  "ref": "C8", "pin": "1", "anchor": "U2.4", "maxMm": 1.2,
+  "returnPath": {"pin": "2", "anchor": "U2.5", "maxMm": 1.4}
+}
+```
+
+- `returnPath` 要求电容返回脚和目标芯片的指定地脚同网且已确认地网域。仅为这一对添加投影距离上限，主功能脚贴近程度相同时优先缩短局部回流距离。回读核对 `returnDistanceMm` 与 `returnLimitMm`，平面距离不能代替真实回路。不可凭同网猜测 PGND 和 AGND 的服务关系。此处字段与 `power.paths[].returnPath` 的文字证据用途不同。
+- 默认器件投影互斥。只允许已位于不同板面的两件 SMD 在证据充分时投影重合。核心必须设 `devices.U2.fixed` 为 true，行设 `hardRegion` 为 true，给每个获准器件填写 `devices.C8.region` 原点范围，并在该 item 填入非空字符串 `backsideEvidence`，写明核查依据。区域必须适用于所有允许角度，必要时缩小角度集合。
+- 先核对双面装配、板厚、底面高度、测试点、通孔、散热焊盘、已有铜和返修空间。将所有禁止区域独立建模为 blocked。脚本仅验证字段和二维关系，不识别三维干涉或焊接工艺。授权只放宽该器件与其固定核心之间的异面投影，不会主动翻面。存在疑问时保留默认限制。
+
 ## 混合优化配置与结果
 
 两个编辑器共用 `scripts/layout.py`。在 `stage` 为 `placement` 且允许重排时默认启用三种算法。可省略整个 `optimization` 字段。参数示例使用虚构数据，仅说明格式。

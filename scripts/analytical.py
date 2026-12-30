@@ -3,7 +3,7 @@
 import math
 
 
-def _separate(points, boxes, bounds, obstacles, gap):
+def _separate(points, boxes, bounds, obstacles, gap, opposite_pairs):
     fixed = [(None, box) for box in obstacles]
     moving = []
     for name, point in points.items():
@@ -16,6 +16,8 @@ def _separate(points, boxes, bounds, obstacles, gap):
         for others, start in ((fixed, 0), (moving, index + 1)):
             for other_index in range(start, len(others)):
                 neighbor, other = others[other_index]
+                if (name, neighbor) in opposite_pairs or (neighbor, name) in opposite_pairs:
+                    continue
                 if (box[2] + gap <= other[0] or other[2] + gap <= box[0]
                         or box[3] + gap <= other[1] or other[3] + gap <= box[1]):
                     continue
@@ -42,7 +44,7 @@ def _separate(points, boxes, bounds, obstacles, gap):
 
 
 def solve(positions, boxes, pins, nets, rules, movable, areas, obstacles, gap, iterations,
-          origin_limits=None):
+          origin_limits=None, opposite_pairs=()):
     """Minimize weighted squared pin-to-net-center and anchor distances with spreading."""
     if type(iterations) is not int or iterations < 1:
         raise ValueError("解析式布局的迭代数须为正整数")
@@ -97,7 +99,7 @@ def solve(positions, boxes, pins, nets, rules, movable, areas, obstacles, gap, i
             if mass:
                 points[name] = project(name, [points[name][0] + rate * delta_x / mass,
                                               points[name][1] + rate * delta_y / mass])
-        corrections, _ = _separate(points, boxes, bounds, obstacles, gap)
+        corrections, _ = _separate(points, boxes, bounds, obstacles, gap, opposite_pairs)
         for name, (delta_x, delta_y, count) in corrections.items():
             if count:
                 points[name] = project(name, [points[name][0] + delta_x / count,
@@ -107,7 +109,7 @@ def solve(positions, boxes, pins, nets, rules, movable, areas, obstacles, gap, i
             break
 
     final, _ = gradient()
-    _, remaining = _separate(points, boxes, bounds, obstacles, gap)
+    _, remaining = _separate(points, boxes, bounds, obstacles, gap, opposite_pairs)
     return points, {"iterations": completed, "movable": len(bounds),
                     "infeasibleAreas": sorted(set(movable) - bounds.keys()),
                     "initialQuadratic": initial, "finalQuadratic": final,
