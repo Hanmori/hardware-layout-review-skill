@@ -6,6 +6,7 @@ __pycache__/
 /approval.json
 /findings.csv
 /review.md
+/copper*.json
 *.[bB][rR][dD]*
 /assets/templates/*
 !/assets/templates/1.PCB/

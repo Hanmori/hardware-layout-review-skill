@@ -99,6 +99,7 @@ hardware-layout-review-skill/
 ├── README.md                   安装、示例和工作流程
 ├── scripts/
 │   ├── layout.py               布局规划入口与受限的低速路由
+│   ├── copper.py               铺铜、孤铜清理、边缘地孔和 GND 兜底计划
 │   ├── analytical.py           解析式全局布局
 │   ├── placement_search.py     模拟退火与多轮微调
 │   ├── congestion.py           拥塞估算与热点反馈
@@ -129,6 +130,17 @@ hardware-layout-review-skill/
 真实工程需另外配置对应的编辑器和桥接服务。先备份工程，在副本上核实层名、单位、底面旋转方向、禁布区和已有铜。两个编辑器共用规划器，`emit_batch.py` 只生成命令，具体执行步骤见 [EDA 工作流](references/layout-eda-workflow.md)。
 
 内置 A* 路由器仅处理未布的顶层低速双端网络。多层布线、差分调长、电源铜区和其他复杂约束需结合编辑器原生能力处理。完成后用编辑器重新取数，检查 DRC、未连网络及实际铜面。
+
+### 铺铜与地网
+
+布局确认后运行 `scripts/copper.py` 生成铺铜计划。默认铜到走线、焊盘和器件的退让为 **10 mil**，默认沿板边按约 **100 mil** 间距生成 GND 缝合孔候选，并删除回读中确认的孤铜。普通 GND 默认依靠铺铜连接。只有铺铜后重新读取仍存在 GND 飞线时，才传入 `--copper-readback` 生成 GND 兜底走线。没有回读数据时，计划会停止并标记 `readbackRequired`。
+
+```sh
+python scripts/copper.py snapshot.json job.json --approval approval.json -o copper.json
+python scripts/copper.py snapshot.json job.json --approval approval.json --copper-readback after-pour.json -o copper-after-readback.json
+```
+
+`copper.layers` 必须列出实际电气铜层，`copper.powerLayers` 列出需要先保留电源区的层，`copper.groundNets` 列出已核实的地网。默认值不替代当前工程的板厂、安规、阻抗和叠层规则。
 
 ### 评审与交付
 
